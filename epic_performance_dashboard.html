@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Epic — Product Performance Report</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0e0f13;
+    --surface: #16181f;
+    --surface2: #1e2028;
+    --border: #2a2d38;
+    --accent: #e85d04;
+    --accent2: #f48c06;
+    --accent3: #ffb703;
+    --text: #f0f0f0;
+    --text-muted: #8a8fa8;
+    --green: #22c55e;
+    --red: #ef4444;
+    --blue: #3b82f6;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    padding: 32px 24px;
+    min-height: 100vh;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 32px;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .header-left h1 {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+  .header-left h1 span { color: var(--accent); }
+  .header-left .period {
+    margin-top: 4px;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+  .header-left .period strong { color: var(--text); }
+  .badge {
+    display: inline-block;
+    background: rgba(232, 93, 4, 0.15);
+    color: var(--accent);
+    border: 1px solid rgba(232, 93, 4, 0.3);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    margin-top: 8px;
+  }
+
+  /* KPI Cards */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 12px 12px 0 0;
+  }
+  .kpi-card.blue::before { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+  .kpi-card.green::before { background: linear-gradient(90deg, #22c55e, #4ade80); }
+  .kpi-card.purple::before { background: linear-gradient(90deg, #a855f7, #c084fc); }
+  .kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .kpi-value {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .kpi-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .kpi-sub .up { color: var(--green); }
+  .kpi-sub .down { color: var(--red); }
+
+  /* Section Headers */
+  .section-title {
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Charts Row */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .chart-card h3 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .chart-card .chart-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+  }
+  .chart-wrap {
+    position: relative;
+  }
+
+  /* Table */
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+  .table-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .table-header h3 { font-size: 14px; font-weight: 600; }
+  .table-header .table-sub { font-size: 12px; color: var(--text-muted); }
+
+  /* Filter tabs */
+  .filter-tabs {
+    display: flex;
+    gap: 6px;
+  }
+  .filter-tab {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .filter-tab:hover { border-color: var(--accent); color: var(--text); }
+  .filter-tab.active {
+    background: rgba(232, 93, 4, 0.15);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  thead th {
+    padding: 10px 16px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+  }
+  thead th:hover { color: var(--text); }
+  thead th.sorted { color: var(--accent); }
+  thead th .sort-arrow { margin-left: 4px; opacity: 0.6; }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+  }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--surface2); }
+
+  td {
+    padding: 11px 16px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  td.product-name {
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+  td.product-name .product-tag {
+    display: inline-block;
+    font-size: 10px;
+    background: rgba(232, 93, 4, 0.12);
+    color: var(--accent2);
+    border-radius: 4px;
+    padding: 1px 6px;
+    margin-left: 6px;
+    vertical-align: middle;
+    font-weight: 600;
+  }
+
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .num.highlight { color: var(--text); font-weight: 600; }
+  .change-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .change-pill.up { background: rgba(34, 197, 94, 0.12); color: var(--green); }
+  .change-pill.new { background: rgba(59, 130, 246, 0.12); color: var(--blue); }
+  .change-pill.neutral { background: rgba(138, 143, 168, 0.1); color: var(--text-muted); }
+
+  /* Bar in cell */
+  .bar-cell { min-width: 100px; }
+  .bar-track {
+    height: 5px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+  }
+  .bar-fill.blue { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+
+  /* CTR indicator */
+  .ctr-ring {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ctr-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    flex-shrink: 0;
+  }
+  .ctr-dot.hot { background: var(--accent); }
+  .ctr-dot.warm { background: var(--accent3); }
+  .ctr-dot.cool { background: var(--blue); }
+
+  /* Pagination */
+  .pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .page-btns { display: flex; gap: 6px; }
+  .page-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .page-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .page-btn:disabled { opacity: 0.3; cursor: default; }
+
+  /* Footer note */
+  .footer-note {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 11px;
+    padding-top: 8px;
+  }
+
+  @media (max-width: 768px) {
+    .charts-row { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1><span>Epic</span> Brewing — Product Performance</h1>
+    <div class="period">
+      <strong>Apr 10 – May 21, 2026</strong> &nbsp;vs&nbsp; Feb 27 – Apr 17, 2026
+    </div>
+    <div class="badge">Google Merchant Center Product Listing Data</div>
+  </div>
+</div>
+
+<!-- KPI Cards -->
+<div class="kpi-grid" id="kpiGrid"></div>
+
+<!-- Charts Row -->
+<div class="section-title">Top Products by Impression Volume</div>
+<div class="charts-row">
+  <div class="chart-card">
+    <h3>Impressions — Top 12 Products</h3>
+    <div class="chart-sub">Current period, sorted by volume</div>
+    <div class="chart-wrap" style="height:280px">
+      <canvas id="barChart"></canvas>
+    </div>
+  </div>
+  <div class="chart-card">
+    <h3>CTR Distribution</h3>
+    <div class="chart-sub">Click-through rate by product tier</div>
+    <div class="chart-wrap" style="height:280px">
+      <canvas id="ctrChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Table -->
+<div class="section-title">All Products</div>
+<div class="table-card">
+  <div class="table-header">
+    <div>
+      <h3>Product-Level Breakdown</h3>
+      <div class="table-sub">Active products only (impressions > 0)</div>
+    </div>
+    <div class="filter-tabs">
+      <button class="filter-tab active" onclick="setFilter('all', this)">All</button>
+      <button class="filter-tab" onclick="setFilter('multi', this)">Multi-Pack</button>
+      <button class="filter-tab" onclick="setFilter('single', this)">Single Can</button>
+      <button class="filter-tab" onclick="setFilter('new', this)">New This Period</button>
+    </div>
+  </div>
+  <div style="overflow-x:auto">
+    <table id="mainTable">
+      <thead>
+        <tr>
+          <th onclick="sortTable('rank')">#</th>
+          <th onclick="sortTable('name')">Product</th>
+          <th class="num sorted" onclick="sortTable('impressions')">Impressions <span class="sort-arrow">↓</span></th>
+          <th class="num" onclick="sortTable('impr_prev')">Prev. Impressions</th>
+          <th class="num" onclick="sortTable('clicks')">Clicks</th>
+          <th class="num" onclick="sortTable('ctr')">CTR</th>
+          <th class="num" onclick="sortTable('impr_change')">Change</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+  <div class="pagination">
+    <div id="pageInfo">Showing 1–20 of 51</div>
+    <div class="page-btns">
+      <button class="page-btn" id="prevBtn" onclick="changePage(-1)" disabled>← Prev</button>
+      <button class="page-btn" id="nextBtn" onclick="changePage(1)">Next →</button>
+    </div>
+  </div>
+</div>
+
+<div class="footer-note">Data: Epic NZ · Apr 10 – May 21, 2026 · Products with zero impressions excluded from charts and CTR analysis</div>
+
+<script>
+const raw = [
+  ["Epic Lager Can 5% — LOOSE 24 x 330ml", 16181, 210, 129, 0.00797231],
+  ["Epic Remix Six 330ml 1×6pk Cans", 3776, 117, 23, 0.0060911],
+  ["Epic Classics Mixed 24-Pack – The Core Collection", 3695, 117, 16, 0.00433018],
+  ["2026 New Arrivals (APRIL) — Fresh Hop IPA & West Coast Pilsner", 3563, 0, 41, 0.01150716],
+  ["Legends & New Blood 12 × 440ml", 3385, 117, 17, 0.00502216],
+  ["Epic Blue 4.8% 330ml 1×6pk Cans", 3380, 53, 25, 0.00739645],
+  ["Epic Pale Ale 5.4% 330ml 1×6pk Cans", 3347, 29, 22, 0.00657305],
+  ["Epic Armageddon 6.66% 330ml 1×6pk Cans", 3274, 191, 20, 0.00610874],
+  ["Epic Lager 5% — 1×330ml Single Can", 2864, 159, 7, 0.00244413],
+  ["Epic Crush 4.2% 330ml 1×6pk Cans", 2788, 180, 17, 0.00609756],
+  ["Epic Stout 12 Pack 330ml cans", 2017, 0, 16, 0.00793257],
+  ["PILSNER PACK — 2×JIRA Pilsner 440ml + Glass", 1964, 56, 14, 0.00712831],
+  ["Epic Stout Can 4.8% 24×330ml Cans", 1873, 0, 11, 0.00587293],
+  ["Epic Hop Zombie 8.5% — 1×4pk 330ml Cans", 1765, 22, 6, 0.00339943],
+  ["Fog & Gold Pack 12×440ml", 1757, 0, 1, 0.00056915],
+  ["Epic Stout Can 4.8% 1×330ml Single Can", 1517, 57, 6, 0.00395517],
+  ["Epic Golden Gate West Coast Pilsner 6.7% 1×440ml", 1444, 29, 1, 0.00069252],
+  ["Epic Thunder APA 5.8% — 1×440ml Can", 1384, 0, 7, 0.0050578],
+  ["Epic Remix Six 330ml 4×6pk Cans", 1346, 0, 3, 0.00222883],
+  ["Epic Joose Party 5.3% 330ml 1×6pk Cans", 1245, 0, 16, 0.01285141],
+  ["Epic Low Carb Mixed 24 Pack", 1204, 0, 6, 0.00498339],
+  ["Epic SuperZero <0.5% 330ml 1×6pk Cans", 1202, 0, 10, 0.00831947],
+  ["Epic Pale Ale 5.4% — 1×330ml Single Can", 1179, 0, 10, 0.00848176],
+  ["Epic Armageddon 6.66% 440ml 12pk Cans", 1145, 0, 6, 0.00524017],
+  ["Epic Golden Gate West Coast Pilsner 6.7% 12×440ml", 1100, 0, 8, 0.00727273],
+  ["Epic Crush 4.2% — 1×330ml Single Can", 1098, 0, 7, 0.00637523],
+  ["Epic Fire Horse FRESH HOP IPA 6.7% 12×440ml", 1079, 35, 29, 0.02687674],
+  ["Epic Fire Horse FRESH HOP IPA 6.7% 1×440ml Can", 1060, 22, 8, 0.00754717],
+  ["Epic Pale Ale 5.4% 330ml 4×6pk Cans", 1049, 0, 3, 0.00285987],
+  ["Epic JIRA Pilsner 5.9% — 1×440ml can", 925, 0, 4, 0.00432432],
+  ["Epic Harmonic Haze Machine 6.0% 1×440ml", 910, 0, 5, 0.00549451],
+  ["Epic Armageddon 6.66% 330ml 4×6pk Cans", 905, 0, 0, 0],
+  ["Epic Armageddon 6.66% 440ml — Single Can", 863, 24, 10, 0.01158749],
+  ["Epic SuperZero <0.5% — 1×330ml Single Can", 814, 0, 3, 0.0036855],
+  ["Epic Hop Zombie 8.5% 440ml — Single Can", 801, 0, 2, 0.00249688],
+  ["Epic Stone Hammer IPA 7% — 1×440ml can", 787, 0, 10, 0.01270648],
+  ["Epic Hop Zombie 8.5% 440ml 12pk Cans", 714, 0, 6, 0.00840336],
+  ["Epic Blue 4.8% — 1×330ml Single Can", 705, 25, 0, 0],
+  ["Epic Hop Zombie 8.5% — 1×330ml Single Can", 694, 0, 4, 0.00576369],
+  ["Epic Hop Zombie 8.5% 330ml 6×4pk Cans", 693, 0, 6, 0.00865801],
+  ["Epic Stone Hammer IPA 7% — 12×440ml cans", 678, 21, 4, 0.00589971],
+  ["Epic Blue 4.8% 330ml 4×6pk Cans", 631, 0, 3, 0.00475436],
+  ["Epic Joose Party 5.3% — 1×330ml Single Cans", 631, 0, 1, 0.00158479],
+  ["Epic Crush 4.2% 330ml 4×6pk Cans", 612, 0, 3, 0.00490196],
+  ["Epic Thunder 5.8% 440ml 12pk Cans", 550, 0, 6, 0.01090909],
+  ["Epic Harmonic Haze Machine 6.0% 12×440ml Cans", 526, 0, 0, 0],
+  ["Epic Remix & Glass Pack", 492, 0, 8, 0.01626016],
+  ["Epic Portamarillo — 1×500ml 9%", 367, 0, 1, 0.0027248],
+  ["Epic Joose Party 5.3% 330ml 4×6pk Cans", 307, 0, 0, 0],
+  ["Epic SuperZero <0.5% 330ml 4×6pk Cans", 176, 0, 0, 0],
+  ["Epic Armageddon IPA 6.66% — 1×330ml Single Can", 130, 0, 0, 0],
+];
+
+const maxImpressions = Math.max(...raw.map(r => r[1]));
+const totalImpressions = raw.reduce((s, r) => s + r[1], 0);
+const totalClicks = raw.reduce((s, r) => s + r[3], 0);
+const overallCTR = totalClicks / totalImpressions;
+const newProducts = raw.filter(r => r[2] === 0 && r[1] > 0).length;
+const prevImpressions = raw.reduce((s, r) => s + r[2], 0);
+
+// KPI
+const kpis = [
+  { label: "Total Impressions", value: totalImpressions.toLocaleString(), sub: `vs ${prevImpressions.toLocaleString()} prev`, subClass: "up", cls: "" },
+  { label: "Total Clicks", value: totalClicks.toLocaleString(), sub: `Across ${raw.length} active products`, subClass: "", cls: "blue" },
+  { label: "Overall CTR", value: (overallCTR * 100).toFixed(2) + "%", sub: "Blended across all products", subClass: "", cls: "green" },
+  { label: "New to Period", value: newProducts, sub: "Products with zero prior impressions", subClass: "", cls: "purple" },
+];
+document.getElementById("kpiGrid").innerHTML = kpis.map(k => `
+  <div class="kpi-card ${k.cls}">
+    <div class="kpi-label">${k.label}</div>
+    <div class="kpi-value">${k.value}</div>
+    <div class="kpi-sub"><span class="${k.subClass}">${k.sub}</span></div>
+  </div>
+`).join("");
+
+// Bar Chart
+const top12 = raw.slice(0, 12);
+const barCtx = document.getElementById("barChart").getContext("2d");
+new Chart(barCtx, {
+  type: "bar",
+  data: {
+    labels: top12.map(r => {
+      const name = r[0].replace(/Epic /i, "").replace(/ 330ml| 440ml| 500ml/gi, "");
+      return name.length > 30 ? name.slice(0, 28) + "…" : name;
+    }),
+    datasets: [{
+      label: "Impressions",
+      data: top12.map(r => r[1]),
+      backgroundColor: top12.map((r, i) => i === 0 ? "rgba(232, 93, 4, 0.9)" : `rgba(244,140,6,${0.75 - i * 0.04})`),
+      borderRadius: 4,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    indexAxis: "y",
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: ctx => ` ${ctx.parsed.x.toLocaleString()} impressions`
+        }
+      }
+    },
+    scales: {
+      x: {
+        grid: { color: "rgba(255,255,255,0.06)" },
+        ticks: { color: "#8a8fa8", font: { size: 11 } }
+      },
+      y: {
+        grid: { display: false },
+        ticks: { color: "#c0c4d8", font: { size: 11 } }
+      }
+    }
+  }
+});
+
+// CTR Doughnut — bucket CTRs
+const hot = raw.filter(r => r[4] >= 0.01 && r[1] > 0).length;
+const warm = raw.filter(r => r[4] >= 0.005 && r[4] < 0.01 && r[1] > 0).length;
+const cool = raw.filter(r => r[4] > 0 && r[4] < 0.005 && r[1] > 0).length;
+const zero = raw.filter(r => r[4] === 0 && r[1] > 0).length;
+
+const ctrCtx = document.getElementById("ctrChart").getContext("2d");
+new Chart(ctrCtx, {
+  type: "doughnut",
+  data: {
+    labels: ["CTR ≥ 1%", "CTR 0.5–1%", "CTR < 0.5%", "No Clicks"],
+    datasets: [{
+      data: [hot, warm, cool, zero],
+      backgroundColor: ["rgba(232,93,4,0.85)", "rgba(255,183,3,0.8)", "rgba(59,130,246,0.75)", "rgba(138,143,168,0.35)"],
+      borderColor: ["rgba(232,93,4,1)", "rgba(255,183,3,1)", "rgba(59,130,246,1)", "rgba(138,143,168,0.5)"],
+      borderWidth: 2,
+      hoverOffset: 6,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: "65%",
+    plugins: {
+      legend: {
+        position: "bottom",
+        labels: {
+          color: "#8a8fa8",
+          font: { size: 11 },
+          padding: 12,
+          usePointStyle: true,
+        }
+      },
+      tooltip: {
+        callbacks: {
+          label: ctx => ` ${ctx.parsed} products`
+        }
+      }
+    }
+  }
+});
+
+// Table logic
+let currentFilter = "all";
+let currentPage = 1;
+const perPage = 20;
+let sortKey = "impressions";
+let sortDir = -1;
+
+function getFiltered() {
+  let data = raw.filter(r => r[1] > 0);
+  if (currentFilter === "multi") data = data.filter(r => /\d+[\s×x]\d+|multi|mixed|pack|24-pack|12 pack/i.test(r[0]));
+  if (currentFilter === "single") data = data.filter(r => /single can|1 x|1×/i.test(r[0]));
+  if (currentFilter === "new") data = data.filter(r => r[2] === 0);
+  return data.sort((a, b) => {
+    const keys = { rank: null, name: 0, impressions: 1, impr_prev: 2, clicks: 3, ctr: 4, impr_change: null };
+    if (sortKey === "rank") return 0;
+    if (sortKey === "impr_change") return sortDir * ((a[1] - a[2]) - (b[1] - b[2]));
+    const k = keys[sortKey];
+    return sortDir * (a[k] - b[k]);
+  });
+}
+
+function setFilter(f, el) {
+  currentFilter = f;
+  currentPage = 1;
+  document.querySelectorAll(".filter-tab").forEach(t => t.classList.remove("active"));
+  el.classList.add("active");
+  renderTable();
+}
+
+function sortTable(key) {
+  if (sortKey === key) sortDir *= -1;
+  else { sortKey = key; sortDir = -1; }
+  document.querySelectorAll("thead th").forEach(th => {
+    th.classList.remove("sorted");
+    th.querySelectorAll(".sort-arrow").forEach(a => a.remove());
+  });
+  const headers = { rank: 0, name: 1, impressions: 2, impr_prev: 3, clicks: 4, ctr: 5, impr_change: 6 };
+  const th = document.querySelectorAll("thead th")[headers[sortKey]];
+  if (th) {
+    th.classList.add("sorted");
+    th.innerHTML += `<span class="sort-arrow">${sortDir === -1 ? "↓" : "↑"}</span>`;
+  }
+  renderTable();
+}
+
+function changePage(dir) {
+  currentPage += dir;
+  renderTable();
+}
+
+function ctrClass(ctr) {
+  if (ctr >= 0.01) return "hot";
+  if (ctr >= 0.005) return "warm";
+  if (ctr > 0) return "cool";
+  return "";
+}
+
+function renderTable() {
+  const data = getFiltered();
+  const total = data.length;
+  const pages = Math.ceil(total / perPage);
+  currentPage = Math.max(1, Math.min(currentPage, pages));
+  const slice = data.slice((currentPage - 1) * perPage, currentPage * perPage);
+
+  document.getElementById("pageInfo").textContent =
+    `Showing ${(currentPage - 1) * perPage + 1}–${Math.min(currentPage * perPage, total)} of ${total}`;
+  document.getElementById("prevBtn").disabled = currentPage === 1;
+  document.getElementById("nextBtn").disabled = currentPage === pages;
+
+  const maxImp = Math.max(...data.map(r => r[1]));
+  const maxClk = Math.max(...data.map(r => r[3]));
+
+  document.getElementById("tableBody").innerHTML = slice.map((r, i) => {
+    const idx = (currentPage - 1) * perPage + i + 1;
+    const isNew = r[2] === 0;
+    const change = r[1] - r[2];
+    const changePct = r[2] > 0 ? ((change / r[2]) * 100).toFixed(0) : null;
+    const changePill = isNew
+      ? `<span class="change-pill new">New</span>`
+      : changePct !== null
+        ? `<span class="change-pill up">+${Number(changePct).toLocaleString()}%</span>`
+        : `<span class="change-pill neutral">—</span>`;
+
+    const ctr = r[4];
+    const ctrStr = ctr > 0 ? (ctr * 100).toFixed(2) + "%" : "—";
+    const dot = ctrClass(ctr);
+
+    return `
+      <tr>
+        <td style="color:var(--text-muted);font-size:12px;width:32px">${idx}</td>
+        <td class="product-name" title="${r[0]}">${r[0]}${isNew ? '<span class="product-tag">NEW</span>' : ""}</td>
+        <td class="num highlight bar-cell">
+          ${r[1].toLocaleString()}
+          <div class="bar-track"><div class="bar-fill" style="width:${(r[1]/maxImp*100).toFixed(1)}%"></div></div>
+        </td>
+        <td class="num" style="color:var(--text-muted)">${r[2] > 0 ? r[2].toLocaleString() : "—"}</td>
+        <td class="num bar-cell">
+          ${r[3].toLocaleString()}
+          <div class="bar-track"><div class="bar-fill blue" style="width:${maxClk > 0 ? (r[3]/maxClk*100).toFixed(1) : 0}%"></div></div>
+        </td>
+        <td class="num">
+          <span class="ctr-ring"><span class="ctr-dot ${dot}"></span>${ctrStr}</span>
+        </td>
+        <td class="num">${changePill}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+renderTable();
+</script>
+</body>
+</html>
